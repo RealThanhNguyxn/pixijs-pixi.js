@@ -251,8 +251,10 @@ export class Ticker
     private _minElapsedMS = 0;
     /** If enabled, deleting is disabled.*/
     private _protected = false;
-    /** The last time keyframe was executed. Maintains a relatively fixed interval with the previous value. */
+    /** The timestamp of the last update accepted by the maxFPS limiter. */
     private _lastFrame = -1;
+    /** The fractional timing error carried over to the next frame. */
+    private _frameRemainder = 0;
     /**
      * Internal tick method bound to ticker instance.
      * This is because in early 2015, Function.bind
@@ -299,6 +301,7 @@ export class Ticker
             // ensure callbacks get correct delta
             this.lastTime = performance.now();
             this._lastFrame = this.lastTime;
+            this._frameRemainder = 0;
             this._requestId = requestAnimationFrame(this._tick);
         }
     }
@@ -672,19 +675,20 @@ export class Ticker
 
             elapsedMS *= this.speed;
 
-            // If not enough time has passed, exit the function.
-            // Get ready for next frame by setting _lastFrame, but based on _minElapsedMS
-            // adjustment to ensure a relatively stable interval.
             if (this._minElapsedMS)
             {
-                const delta = currentTime - this._lastFrame | 0;
+                const delta = (currentTime - this._lastFrame) + this._frameRemainder;
 
-                if (delta < this._minElapsedMS)
+                // Allow for rounding at the frame boundary without dropping fractional milliseconds.
+                const frames = Math.floor((delta + 1e-6) / this._minElapsedMS);
+
+                if (frames < 1)
                 {
                     return;
                 }
 
-                this._lastFrame = currentTime - (delta % this._minElapsedMS);
+                this._frameRemainder = this._lastFrame === -1 ? 0 : delta - (frames * this._minElapsedMS);
+                this._lastFrame = currentTime;
             }
 
             this.deltaMS = elapsedMS;

@@ -464,6 +464,35 @@ describe('Ticker', () =>
 
     describe('minFPS / maxFPS', () =>
     {
+        it.each([false, true])('should tick every other frame at 30 FPS on a steady 60 Hz display (start: %s)', (started) =>
+        {
+            const ticker = new Ticker();
+            const frames: number[] = [];
+            const frameMS = 1000 / 60;
+            let frame = 0;
+
+            ticker.maxFPS = 30;
+            ticker.add(() => frames.push(frame));
+
+            if (started)
+            {
+                ticker.start();
+            }
+
+            const start = started ? ticker.lastTime : 1000;
+            const firstFrame = started ? 2 : 1;
+
+            for (frame = 1; frame <= 3600; frame++)
+            {
+                ticker.update(start + (frame * frameMS));
+            }
+
+            ticker.destroy();
+
+            expect(frames.length).toBe(1800);
+            expect(frames.every((value, index) => value === (firstFrame + (index * 2)))).toBe(true);
+        });
+
         it('should set minFPS independently when maxFPS is unlimited (0)', () =>
         {
             const ticker = new Ticker();
